@@ -1,0 +1,1 @@
+{ "name": "maze-lab", "version": "1.0.0", "private": true, "description": "Maze generator, solver, game and printer with four algorithms", "scripts": { "test": "node --test" }, "author": "Faijas Thacharakkal", "license": "MIT" }

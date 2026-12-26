@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maze Lab — generate, solve, play and print mazes</title>
+<meta name="description" content="Make mazes with depth-first, Prim's, Kruskal's or binary-tree algorithms, watch them being built and solved, play them with the keyboard or your finger, and print them for kids.">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<header class="top"><h1>Maze Lab</h1><p>Build it, solve it, play it, print it</p></header>
+<main>
+<section class="card">
+  <div class="row no-print">
+    <label class="field">Algorithm<select id="algo"></select></label>
+    <label class="field">Size<select id="size"><option value="10x8">Small 10×8</option><option value="20x14" selected>Medium 20×14</option><option value="35x24">Large 35×24</option><option value="60x40">Huge 60×40</option></select></label>
+    <label class="field"><span><input id="anim" type="checkbox" checked> Animate</span></label>
+  </div>
+  <div class="row no-print"><button class="primary" id="gen" type="button">New maze</button><button id="solve" type="button">Show solution</button><button id="play" type="button">Play</button><button id="png" type="button">Save PNG</button><button id="print" type="button">Print</button></div>
+  <canvas id="cv" width="800" height="560" aria-label="Maze"></canvas>
+  <div class="pad no-print" id="pad" hidden><span></span><button data-d="up" type="button" aria-label="Up">▲</button><span></span><button data-d="left" type="button" aria-label="Left">◀</button><span></span><button data-d="right" type="button" aria-label="Right">▶</button><span></span><button data-d="down" type="button" aria-label="Down">▼</button><span></span></div>
+  <p id="msg" aria-live="polite"></p><p class="note" id="about"></p>
+</section>
+</main>
+<footer class="note">Built by Faijas Thacharakkal · <a href="https://github.com/itsmefaijas/maze-lab">Source on GitHub</a> · MIT</footer>
+<script src="maze.js"></script><script src="app.js"></script>
+</body></html>
