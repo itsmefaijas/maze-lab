@@ -18,3 +18,12 @@ test('solver and moves', () => {
   assert.deepEqual(M.solve(M.make(2, 1), 0, 1), []);
   assert.deepEqual(Array.from(M.generate('prim', 6, 6, 5).cells), Array.from(M.generate('prim', 6, 6, 5).cells));
 });
+test('loops, wall follower, difficulty, hint and sight', () => {
+  const m = M.generate('dfs', 15, 10, 3), before = M.stats(m).deadEnds, removed = M.braid(m, 1, M.rng(2));
+  assert.ok(removed > 0); assert.ok(M.stats(m).deadEnds < before); assert.ok(M.stats(m).passages > 15 * 10 - 1);
+  const p = M.generate('prim', 12, 9, 7), t = 12 * 9 - 1;
+  for (const hand of ['left', 'right']) { const walk = M.wallFollow(p, 0, t, hand); assert.equal(walk.at(-1), t, hand); for (let k = 1; k < walk.length; k++) assert.ok(M.open(p, walk[k - 1]).includes(walk[k])); assert.ok(walk.length - 1 >= M.solve(p, 0, t).length - 1); }
+  const d = M.difficulty(p); assert.equal(d.route, M.solve(p, 0, t).length - 1); assert.ok(['Easy', 'Medium', 'Hard'].includes(d.label)); assert.ok(d.score >= 0 && d.score <= 100);
+  assert.equal(M.hint(p, 0, t), M.solve(p, 0, t)[1]); assert.equal(M.hint(p, t, t), t);
+  const s = M.sight(p, 0, 2); assert.ok(s.includes(0)); assert.ok(s.length >= 2 && s.length <= 7);
+});

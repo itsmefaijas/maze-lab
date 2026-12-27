@@ -25,5 +25,52 @@
   function canMove(m, i, dir) { var d = { up: N, right: E, down: S, left: W }[dir]; if (!(m.cells[i] & d)) return i; return dir === 'up' ? i - m.w : dir === 'down' ? i + m.w : dir === 'left' ? i - 1 : i + 1; }
   /** dead ends and passage count for a maze */
   function stats(m) { var dead = 0, links = 0; for (var i = 0; i < m.cells.length; i++) { var c = m.cells[i], k = (c & 1) + ((c >> 1) & 1) + ((c >> 2) & 1) + ((c >> 3) & 1); if (k === 1) dead++; links += k; } return { deadEnds: dead, passages: links / 2 }; }
-  return { N: N, E: E, S: S, W: W, ALGOS: ALGOS, rng: rng, make: make, generate: generate, open: open, solveSteps: solveSteps, solve: solve, canMove: canMove, stats: stats };
+  ALGOS.sidewinder = { name: 'Sidewinder', about: 'Works row by row: runs of open cells joined to the row above. The top row is one long corridor.', run: function* (m, r) {
+    for (var y = 0; y < m.h; y++) { var run = []; for (var x = 0; x < m.w; x++) { var i = y * m.w + x; run.push(i); var closeOut = y === 0 ? false : (x === m.w - 1 || r() < 0.5);
+      if (y === 0 && x < m.w - 1) { carve(m, i, i + 1, E, W); yield { op: 'carve', i: i, j: i + 1 }; }
+      else if (closeOut) { var c = run[Math.floor(r() * run.length)]; carve(m, c, c - m.w, N, S); yield { op: 'carve', i: c, j: c - m.w }; run = []; }
+      else if (x < m.w - 1) { carve(m, i, i + 1, E, W); yield { op: 'carve', i: i, j: i + 1 }; } } } } };
+  ALGOS.hunt = { name: 'Hunt and kill', about: 'Walks randomly until stuck, then hunts row by row for an unvisited cell next to the maze. Long, twisty passages.', run: function* (m, r) {
+    var seen = new Uint8Array(m.w * m.h), c = 0; seen[0] = 1;
+    while (c >= 0) {
+      var opts = nb(m, c).filter(function (n) { return !seen[n[0]]; });
+      if (opts.length) { var n = opts[Math.floor(r() * opts.length)]; carve(m, c, n[0], n[1], n[2]); seen[n[0]] = 1; yield { op: 'carve', i: c, j: n[0] }; c = n[0]; continue; }
+      c = -1; for (var i = 0; i < m.w * m.h && c < 0; i++) { if (seen[i]) continue; var vis = nb(m, i).filter(function (n) { return seen[n[0]]; }); if (vis.length) { var v = vis[Math.floor(r() * vis.length)]; carve(m, i, v[0], v[1], v[2]); seen[i] = 1; yield { op: 'carve', i: i, j: v[0] }; c = i; } }
+    } } };
+  ALGOS.wilson = { name: "Wilson's algorithm", about: 'Random walks that erase their own loops. Every possible maze is equally likely, so it has no bias at all.', run: function* (m, r) {
+    var inM = new Uint8Array(m.w * m.h), total = m.w * m.h, left = total - 1; inM[Math.floor(r() * total)] = 1;
+    while (left > 0) {
+      var start = -1; do { start = Math.floor(r() * total); } while (inM[start]);
+      var walk = {}, c = start; while (!inM[c]) { var ns = nb(m, c), n = ns[Math.floor(r() * ns.length)]; walk[c] = n; c = n[0]; }
+      c = start; while (!inM[c]) { var s = walk[c]; carve(m, c, s[0], s[1], s[2]); inM[c] = 1; left--; yield { op: 'carve', i: c, j: s[0] }; c = s[0]; }
+    } } };
+  /** knock out dead ends so the maze has loops: frac 0..1 of dead ends removed */
+  function braid(m, frac, r) {
+    r = r || Math.random; var removed = 0;
+    for (var i = 0; i < m.cells.length; i++) { var c = m.cells[i], k = (c & 1) + ((c >> 1) & 1) + ((c >> 2) & 1) + ((c >> 3) & 1); if (k !== 1 || r() >= frac) continue;
+      var closed = nb(m, i).filter(function (n) { return !(m.cells[i] & n[1]); }); if (!closed.length) continue;
+      var deadN = closed.filter(function (n) { var cc = m.cells[n[0]]; return ((cc & 1) + ((cc >> 1) & 1) + ((cc >> 2) & 1) + ((cc >> 3) & 1)) === 1; }), pick = (deadN.length ? deadN : closed)[Math.floor(r() * (deadN.length ? deadN : closed).length)];
+      carve(m, i, pick[0], pick[1], pick[2]); removed++; }
+    return removed;
+  }
+  /** left- or right-hand rule walk from s until t (or give up); returns the cells walked */
+  function wallFollow(m, s, t, hand) {
+    var order = { up: 0, right: 1, down: 2, left: 3 }, names = ['up', 'right', 'down', 'left'], facing = 1, c = s, out = [s], limit = m.w * m.h * 4 + 10, turn = hand === 'right' ? 1 : -1;
+    while (c !== t && out.length < limit) {
+      for (var k = 0; k < 4; k++) { var d = (facing + turn * (1 - k) + 8) % 4, n = canMove(m, c, names[d]); if (n !== c) { facing = d; c = n; out.push(c); break; } if (k === 3) return out; }
+    }
+    return out;
+  }
+  /** how hard a maze is: route length, turns on the route, dead ends, share of cells on the route */
+  function difficulty(m) {
+    var p = solve(m, 0, m.w * m.h - 1), turns = 0;
+    for (var k = 2; k < p.length; k++) { var a = p[k - 1] - p[k - 2], b = p[k] - p[k - 1]; if (a !== b) turns++; }
+    var s = stats(m), share = p.length / (m.w * m.h), score = Math.round(Math.min(100, (turns / Math.max(1, p.length)) * 80 + (1 - share) * 30 + s.deadEnds / (m.w * m.h) * 60));
+    return { route: p.length - 1, turns: turns, deadEnds: s.deadEnds, share: Math.round(share * 100), score: score, label: score >= 60 ? 'Hard' : score >= 40 ? 'Medium' : 'Easy' };
+  }
+  /** the next cell on the shortest way from i to t */
+  function hint(m, i, t) { var p = solve(m, i, t); return p.length > 1 ? p[1] : i; }
+  /** cells the player can see in fog mode: within r steps along open passages */
+  function sight(m, i, r) { var seen = {}, q = [[i, 0]]; seen[i] = 1; while (q.length) { var c = q.shift(); if (c[1] >= r) continue; open(m, c[0]).forEach(function (n) { if (!seen[n]) { seen[n] = 1; q.push([n, c[1] + 1]); } }); } return Object.keys(seen).map(Number); }
+  return { braid: braid, wallFollow: wallFollow, difficulty: difficulty, hint: hint, sight: sight, N: N, E: E, S: S, W: W, ALGOS: ALGOS, rng: rng, make: make, generate: generate, open: open, solveSteps: solveSteps, solve: solve, canMove: canMove, stats: stats };
 });

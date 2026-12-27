@@ -96,3 +96,8 @@ footer a{color:var(--blue);font-weight:600}
 canvas#cv{display:block;margin:.6rem auto;max-width:100%;background:#fff;border-radius:.4rem;touch-action:none}
 .pad{display:grid;grid-template-columns:repeat(3,3rem);gap:.3rem;justify-content:center}.pad button{height:3rem;font-size:1.3rem}
 @media print{header,footer,.no-print{display:none!important}.card{box-shadow:none;border:0}canvas#cv{max-width:100%}}
+
+/* v3 features */
+.clock{font:700 1.1rem ui-monospace,monospace;text-align:center;margin:.4rem 0}
+.sheet{display:none}
+@media print{body.printSheet>*:not(.sheet){display:none!important}body.printSheet .sheet{display:block}.g4{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.g4 figure{margin:0;text-align:center}.g4 img{width:100%;height:auto}.g4 figcaption{font-size:11px}.pb{break-before:page}}
